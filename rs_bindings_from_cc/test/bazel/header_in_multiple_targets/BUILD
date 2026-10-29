@@ -20,7 +20,12 @@ crubit_test_cc_library(
     name = "lib",
     hdrs = [
         "shared.h",
+        "shared_macros.h",
         "uses_shared.h",
+    ],
+    aspect_hints = [
+        "//features:macro_constants",
+        "//features:supported",
     ],
     deps = [
         ":shared",
@@ -36,7 +41,10 @@ crubit_test_cc_library(
 
 crubit_test_cc_library(
     name = "shared",
-    hdrs = ["shared.h"],
+    hdrs = [
+        "shared.h",
+        "shared_macros.h",
+    ],
 )
 
 rust_api_from_cpp(

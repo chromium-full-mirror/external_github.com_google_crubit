@@ -28,6 +28,8 @@ fn test_shared_header_items_are_usable() {
     expect_eq!(lib::lib_ns::LibFunction(x), 2);
     expect_eq!(lib::shared_ns::kSharedConstant, 3);
     expect_eq!(lib::shared_ns::SharedFunction(), 7);
+    expect_eq!(lib::SHARED_MACRO_CONSTANT!(), 9);
+    expect_eq!(lib::MACRO_ONLY_SHARED_CONSTANT!(), 10);
     let info: lib::shared_ns::InfoTypedef = Default::default();
     expect_eq!(info.value(), 42);
     let other_info: lib::other_ns::Info = info;

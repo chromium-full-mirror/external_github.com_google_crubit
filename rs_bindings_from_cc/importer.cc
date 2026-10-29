@@ -1643,11 +1643,11 @@ clang::SourceLocation Importer::TranslateToCommentFile(
 
 void Importer::ImportFreeComments() {
   clang::SourceManager& sm = ctx_.getSourceManager();
-  // With header modules, the files that contain top-level declarations that
-  // were parsed textually (i.e. that are not from a module). Implicit
-  // `ImportDecl`s (for `#include`s translated to module imports) don't count:
-  // a textual copy that was skipped by its include guard can still contain
-  // them.
+  // With header modules, the files that contain top-level declarations or
+  // macro directives that were parsed textually (i.e. that are not from a
+  // module). Implicit `ImportDecl`s (for `#include`s translated to module
+  // imports) don't count: a textual copy that was skipped by its include guard
+  // can still contain them.
   llvm::DenseSet<clang::FileID> files_with_textual_decls;
   if (ctx_.getExternalSource() != nullptr) {
     for (const clang::Decl* decl : ctx_.getTranslationUnitDecl()->decls()) {
@@ -1657,6 +1657,17 @@ void Importer::ImportFreeComments() {
       }
       files_with_textual_decls.insert(
           sm.getFileID(sm.getExpansionLoc(decl->getLocation())));
+    }
+    for (const auto& [unused_id, macro_state] :
+         sema_.getPreprocessor().macros(/*IncludeExternalMacros=*/false)) {
+      for (const clang::MacroDirective* md = macro_state.getLatest();
+           md != nullptr; md = md->getPrevious()) {
+        clang::SourceLocation loc = md->getLocation();
+        if (loc.isValid() && !sm.isLoadedSourceLocation(loc)) {
+          files_with_textual_decls.insert(
+              sm.getFileID(sm.getExpansionLoc(loc)));
+        }
+      }
     }
   }
   for (const auto& header : invocation_.public_headers_) {
@@ -1969,7 +1980,26 @@ void Importer::ImportMacroConstants() {
     clang::MacroDefinition macro_def =
         preprocessor.getMacroDefinition(identifier);
     if (!macro_def || macro_def.isAmbiguous()) continue;
-    const clang::MacroInfo* macro_info = macro_def.getMacroInfo();
+    // Like `GetRepresentativeCopy`, prefer a textual definition (where ordinary
+    // comments live, and whose locations match textual declarations in the same
+    // header), and otherwise pick the first module definition in source order.
+    const clang::MacroInfo* macro_info = nullptr;
+    macro_def.forAllDefinitions([&](const clang::MacroInfo* candidate) {
+      if (candidate == nullptr) return;
+      if (macro_info == nullptr) {
+        macro_info = candidate;
+        return;
+      }
+      clang::SourceLocation cand_loc = candidate->getDefinitionLoc();
+      clang::SourceLocation best_loc = macro_info->getDefinitionLoc();
+      bool cand_is_textual = !sm.isLoadedSourceLocation(cand_loc);
+      bool best_is_textual = !sm.isLoadedSourceLocation(best_loc);
+      if (cand_is_textual != best_is_textual
+              ? cand_is_textual
+              : IsBeforeInSourceOrder(sm, cand_loc, best_loc)) {
+        macro_info = candidate;
+      }
+    });
     // `SynthesizeMacroConstant` checks whether the macro itself is supported.
     if (macro_info == nullptr ||
         GetOwningTargetOfLocation(macro_info->getDefinitionLoc()) !=
