@@ -5,7 +5,9 @@
 #include "support/rs_std/internal/is_utf8.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "gtest/gtest.h"
 #include "absl/strings/string_view.h"
@@ -108,6 +110,31 @@ TEST(IsUtf8Test, ValidAndInvalidUtf8) {
   EXPECT_FALSE(rs::internal::IsUtf8("\xc2"));
   EXPECT_FALSE(rs::internal::IsUtf8("\xe0\xa0"));
   EXPECT_FALSE(rs::internal::IsUtf8("\xf0\x90\x80"));
+}
+
+TEST(IsUtf8Test, LongStringsAndAllBlockOffsets) {
+  // Exercise 32-byte, 8-byte, and 1-byte SWAR paths across every length.
+  for (size_t len = 0; len <= 72; ++len) {
+    std::string ascii(len, 'a');
+    EXPECT_TRUE(rs::internal::IsAscii(ascii));
+    EXPECT_TRUE(rs::internal::IsUtf8(ascii));
+  }
+  // Place valid multi-byte UTF-8 and invalid bytes at every position in a
+  // 68-byte string (including unaligned start offsets via substr).
+  for (size_t start_align = 0; start_align < 8; ++start_align) {
+    for (size_t pos = 0; pos < 64; ++pos) {
+      std::string s(start_align + 68, 'x');
+      s[start_align + pos] = '\xc3';
+      s[start_align + pos + 1] = '\xa9';  // 'é'
+      absl::string_view sv = absl::string_view(s).substr(start_align);
+      EXPECT_FALSE(rs::internal::IsAscii(sv));
+      EXPECT_TRUE(rs::internal::IsUtf8(sv));
+
+      s[start_align + pos] = '\x80';  // stray continuation byte
+      EXPECT_FALSE(rs::internal::IsAscii(sv));
+      EXPECT_FALSE(rs::internal::IsUtf8(sv));
+    }
+  }
 }
 
 }  // namespace
