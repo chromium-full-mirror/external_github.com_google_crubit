@@ -365,7 +365,7 @@
     },
     "@@rules_crubit+//bazel:llvm_extension.bzl%llvm_extension": {
       "general": {
-        "bzlTransitiveDigest": "EJJS2oW9nhUbAgSce03RJ/eKKrWmxL3/Xi7snyut10w=",
+        "bzlTransitiveDigest": "hO9qNysSTjFPpx/K10GbsqEPYjVn7qpAlkyBdsLAYFQ=",
         "usagesDigest": "8NyJr1BcpYkln1IWE6AU8caRHp6nxM5VH2FwW2bmSt4=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

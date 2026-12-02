@@ -7,6 +7,52 @@
 _GCS_LLVM_URL = "https://storage.googleapis.com/crubit-ci-bazel/llvm-project/v2/{commit}.tar.zst"
 _GITHUB_LLVM_URL = "https://github.com/llvm/llvm-project/archive/{commit}.tar.gz"
 
+_OVERLAY = "utils/bazel/llvm-project-overlay/"
+
+def _patch_overlay(repository_ctx):
+    """Brings an older overlay up to what Crubit's module and `.bazelrc` expect.
+
+    Each edit leaves a current overlay untouched.
+    """
+
+    # llvm-project 0c8394de moved these selects from the `llvm` module, a dev
+    # dependency that Crubit cannot see, to rules_cc.
+    config = _OVERLAY + "llvm/config.bzl"
+    content = repository_ctx.read(config)
+    patched = content.replace(
+        '"@llvm//platforms/config:musl"',
+        '"@rules_cc//cc/libc:musl"',
+    ).replace(
+        '"@llvm//platforms/config:gnu"',
+        '"@rules_cc//cc/libc:glibc"',
+    )
+    if "@llvm//" in patched:
+        fail("{} names @llvm in a way Crubit does not rewrite".format(config))
+    if patched != content:
+        repository_ctx.file(config, patched)
+
+    # `.bazelrc` disables lzma, a flag that llvm-project 854a9b8d introduced.
+    third_party = _OVERLAY + "third-party/BUILD.bazel"
+    content = repository_ctx.read(third_party)
+    if 'name = "llvm_enable_lzma"' not in content:
+        repository_ctx.file(third_party, content + """
+bool_flag(
+    name = "llvm_enable_lzma",
+    build_setting_default = False,
+)
+""")
+
+    # llvm-project 65cb738f split USR generation out of clangIndex.
+    clang = _OVERLAY + "clang/BUILD.bazel"
+    content = repository_ctx.read(clang)
+    if 'name = "unified_symbol_resolution"' not in content:
+        repository_ctx.file(clang, content + """
+alias(
+    name = "unified_symbol_resolution",
+    actual = ":index",
+)
+""")
+
 def _disable_llvm_optional_third_party_deps(repository_ctx):
     """Disable optional third-party deps in LLVM.
 
@@ -66,6 +112,7 @@ def _llvm_source_fetch_impl(repository_ctx):
             url = _GITHUB_LLVM_URL.format(commit = commit),
             stripPrefix = "llvm-project-" + commit,
         )
+    _patch_overlay(repository_ctx)
 
     _disable_llvm_optional_third_party_deps(repository_ctx)
 
