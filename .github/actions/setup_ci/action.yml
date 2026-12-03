@@ -102,7 +102,7 @@ runs:
         read -r LLVM_COMMIT PIN_DATE <<< "$RAW"
 
         # This value is interpolated into a download URL by
-        # bazel/llvm_extension.bzl, so anything that is not a bare 40-hex-digit
+        # bazel/llvm_source.bzl, so anything that is not a bare 40-hex-digit
         # SHA is rejected rather than passed through. Falling back to the
         # MODULE.bazel pin (rather than to llvm-project main) keeps a network
         # blip from turning into an unbudgeted from-source LLVM build.
@@ -229,8 +229,8 @@ runs:
         # 160,000-file tree whenever test-matrix/llvm_commit.txt advances.
         external-cache: |
           manifest:
-            +llvm_extension+llvm-raw: false
-            rules_crubit++llvm_extension+llvm-raw: false
+            +crubit_toolchains+llvm-raw: false
+            rules_crubit++crubit_toolchains+llvm-raw: false
         disk-cache: false
 
     # Written to the *home* bazelrc rather than passed per-invocation. Bazel
