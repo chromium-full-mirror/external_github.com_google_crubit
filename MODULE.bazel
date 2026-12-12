@@ -63,6 +63,10 @@ use_repo(
 
 llvm_configure = use_repo_rule("@llvm-raw//utils/bazel:configure.bzl", "llvm_configure")
 
+crubit_bazel_features = use_repo_rule("//bazel:bazel_features_repo.bzl", "crubit_bazel_features")
+
+crubit_bazel_features(name = "crubit_bazel_features")
+
 llvm_configure(
     name = "llvm-project",
     # Crubit generates source bindings, not machine code,
