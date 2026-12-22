@@ -90,6 +90,7 @@
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringSet.h"
@@ -3054,6 +3055,15 @@ BazelLabel GetOwningTargetOfLocation(const Invocation& invocation,
     }
 
     if (auto target = invocation.header_target(HeaderName(*filename))) {
+      return *target;
+    }
+
+    // Bazel uses canonical paths, so try normalizing the filename.
+    llvm::SmallString<256> normalized_filename(*filename);
+    llvm::sys::path::remove_dots(normalized_filename, /*remove_dot_dot=*/true,
+                                 llvm::sys::path::Style::posix);
+    if (auto target =
+            invocation.header_target(HeaderName(normalized_filename))) {
       return *target;
     }
 
